@@ -8,3 +8,18 @@ ULB/fETISh_16km/expA6/xvelbase_AIS_ULB_fETISh_expA6.nc
 
 # NCAR_CISM/expD12 - all files have no data variables or lat/lon conflicts
 NCAR/CISM/expD12/
+
+# CPOM_BISICLES scalar files whose time axis and values are uninitialised memory
+# (denormals such as 2.3e-310 and values up to 1e257, duplicate time values), so the
+# group merge fails with "index has duplicate values". Sibling files are fine.
+CPOM/BISICLES/expT71_08/lim_AIS_CPOM_BISICLES_expT71.nc
+CPOM/BISICLES/expT71_08/limnsw_AIS_CPOM_BISICLES_expT71.nc
+CPOM/BISICLES/expT71_08/tendacabf_AIS_CPOM_BISICLES_expT71.nc
+CPOM/BISICLES/expT71_08/tendlibmassbf_AIS_CPOM_BISICLES_expT71.nc
+CPOM/BISICLES/expT71_08/tendlicalvf_AIS_CPOM_BISICLES_expT71.nc
+CPOM/BISICLES/expT71_08/tendlifmassbf_AIS_CPOM_BISICLES_expT71.nc
+CPOM/BISICLES/expTD58_08/lim_AIS_CPOM_BISICLES_expTD58.nc
+CPOM/BISICLES/expTD58_08/limnsw_AIS_CPOM_BISICLES_expTD58.nc
+CPOM/BISICLES/expTD58_08/tendlibmassbffl_AIS_CPOM_BISICLES_expTD58.nc
+CPOM/BISICLES/expTD58_08/tendlicalvf_AIS_CPOM_BISICLES_expTD58.nc
+CPOM/BISICLES/expTD58_08/tendlifmassbf_AIS_CPOM_BISICLES_expTD58.nc

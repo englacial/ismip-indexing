@@ -42,10 +42,12 @@ def _build_model(output_dir: str, model_name: str, store_type: str = "combined")
     # Monkey-patch the local storage path so we write to our temp dir
     original_get_repo_kwargs = virt.get_repo_kwargs
 
-    def patched_get_repo_kwargs(local_storage=False, cloud_backend="aws", write_creds=None):
+    def patched_get_repo_kwargs(local_storage=False, cloud_backend="aws", write_creds=None,
+                                store_prefix=None):
         kwargs = original_get_repo_kwargs(local_storage=local_storage,
                                           cloud_backend=cloud_backend,
-                                          write_creds=write_creds)
+                                          write_creds=write_creds,
+                                          store_prefix=store_prefix)
         if local_storage:
             kwargs["storage"] = icechunk.local_filesystem_storage(output_dir)
         return kwargs

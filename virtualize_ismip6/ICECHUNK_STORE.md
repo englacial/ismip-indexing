@@ -73,7 +73,7 @@ Files are grouped by `(institution, model_name, experiment)`. Each group becomes
 
 A skip list (`skip_list.txt`) excludes known-bad files (0 bytes, malformed time, etc.).
 
-For incremental updates, the pipeline checks which groups already exist in the store and only processes groups with missing variables. If the new variables have incompatible time axes, the pipeline automatically falls back to rewriting the entire group.
+For incremental updates, the pipeline checks which groups already exist in the store and only processes groups with missing variables. Such a group is rebuilt whole from its full file list and replaces the old one in a single commit; variables are never written into an existing group, since that would replace its time axis and attributes. Variables the merge leaves out (a time axis that cannot be reconciled with the group's) are listed in the group attribute `omitted_variables` and, like files on the skip list, do not count as missing, so a rerun of a complete store does nothing. A rebuilt group loses its `ignore_value` annotations: run `--annotate-only` afterwards.
 
 ### Step 3: Virtualize (on Lambda)
 
