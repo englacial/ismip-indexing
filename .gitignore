@@ -35,3 +35,7 @@ test-output/*
 
 # source.coop write keys, never committed
 sc_creds.json
+
+# per-account Lithops config, build logs and local test stores
+virtualize_ismip6/lithops_aws.local.yaml
+virtualize_ismip6/test-output/

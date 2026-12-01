@@ -84,8 +84,38 @@ def filter_urls_by_skip_list(urls: List[str], skip_list: set) -> tuple:
     return kept, skipped
 
 
+# Group attribute naming the variables whose files were read but left out of the group.
+OMITTED_VARIABLES_ATTR = "omitted_variables"
+
+
 def _parse_variable_from_url(url: str) -> str:
     return url.split('/')[-1].split('_')[0]
+
+
+def _index_variable_from_url(url: str) -> str:
+    """The variable name the file index gives a URL. It differs from the file name token
+    for UCIJPL/ISSM, whose files prepend the experiment (``exp13acabf`` is ``acabf``)."""
+    parsed = ismip6_helper.parse_ismip6_path(url)
+    return parsed['variable'] if parsed else _parse_variable_from_url(url)
+
+
+def _omitted_variables(urls: List[str], present) -> List[str]:
+    """Variables whose files were read but which are not in the merged dataset."""
+    return sorted({_index_variable_from_url(url) for url in urls} - set(present))
+
+
+def _missing_variables(existing, group_attrs, records, skip_list) -> set:
+    """Variables the file index has for a group that the stored group neither holds nor
+    records as omitted. Files on the skip list are never written, so they do not count.
+
+    ``records`` are (url, variable) pairs from the file index.
+    """
+    wanted = {
+        variable for url, variable in records
+        if not any(pattern in url for pattern in skip_list)
+    }
+    omitted = set(str(group_attrs.get(OMITTED_VARIABLES_ATTR, "")).split())
+    return wanted - set(existing) - omitted
 
 
 def _parse_region_from_url(url: str) -> str:
@@ -260,6 +290,12 @@ def virtualize_and_combine_batch(urls: List[str], registry: ObjectStoreRegistry,
     # last, since merging drops dataset attributes: the CRS pointers every viewer looks for
     vds = ismip6_helper.ensure_grid_mapping(vds, region=_parse_region_from_url(urls[0]))
 
+    # Files whose variable the merge left out (a time axis that cannot be reconciled with
+    # the group's). Recorded on the group so a later run does not take them for new files.
+    omitted = _omitted_variables(urls, vds.variables)
+    if omitted:
+        vds.attrs[OMITTED_VARIABLES_ATTR] = " ".join(omitted)
+
     return vds, nc3_fallbacks
 
 
@@ -286,10 +322,14 @@ def batch_virt_func(batch: Tuple[Tuple[str], List[Dict[str, Union[str, int]]]]) 
         }
 
 
-def _single_write_attempt(repo, vds, path, commit_msg):
+def _single_write_attempt(repo, vds, path, commit_msg, replace=False):
     """Execute a single write+commit attempt. Runs in a disposable thread so
     that a Rust-level deadlock (poisoned connection pool) can be detected via
-    timeout rather than hanging the caller forever."""
+    timeout rather than hanging the caller forever.
+
+    With ``replace`` an existing group at ``path`` is deleted in the same session, so
+    the old group stays readable until the commit that carries the new one.
+    """
     from virtualizarr.writers.icechunk import (
         validate_virtual_chunk_containers,
         write_virtual_dataset_to_icechunk_group,
@@ -303,12 +343,18 @@ def _single_write_attempt(repo, vds, path, commit_msg):
 
     validate_virtual_chunk_containers(session.config, [vds])
 
-    # Use Group.open() to allow writing new variables into existing groups;
-    # fall back to Group.from_store() when the group doesn't exist yet.
-    try:
-        group_object = ZarrGroup.open(store=store_path, zarr_format=3)
-    except (FileNotFoundError, KeyError):
+    if replace:
+        # Writing into an existing group would replace its time coordinate and
+        # attributes with the incoming dataset's and keep everything else.
+        root = zarr.open_group(store, mode="a")
+        if path in root:
+            del root[path]
         group_object = ZarrGroup.from_store(store=store_path, zarr_format=3)
+    else:
+        try:
+            group_object = ZarrGroup.open(store=store_path, zarr_format=3)
+        except (FileNotFoundError, KeyError):
+            group_object = ZarrGroup.from_store(store=store_path, zarr_format=3)
 
     write_virtual_dataset_to_icechunk_group(
         vds=vds,
@@ -331,77 +377,23 @@ def _single_write_attempt(repo, vds, path, commit_msg):
 WRITE_ATTEMPT_TIMEOUT_S = 120
 
 
-def _delete_group(repo, path: str):
-    """Delete an existing group from the store and commit the deletion.
-
-    Used before a full-group rewrite so the new write starts with a clean
-    group (no stale time coordinate with mismatched dimensions).
-    """
-    session = repo.writable_session("main")
-    store = session.store
-    root = zarr.open(store, mode="a")
-    try:
-        del root[path]
-    except KeyError:
-        pass  # Already gone
-    if session.has_uncommitted_changes:
-        session.commit(
-            f"Delete {path} for full-group rewrite",
-            rebase_with=icechunk.BasicConflictSolver(),
-            rebase_tries=5,
-        )
-    logger.info("Deleted group %s for rewrite", path)
-
-
-def _is_time_mismatch_error(err_str: str) -> bool:
-    """Check if an error is due to incompatible time axes in an existing group."""
-    return (
-        "already exists with different dimension sizes" in err_str
-        or "Failed to decode variable 'time'" in err_str
-    )
-
-
-def _revirtualize_full_group(batch: dict) -> xr.Dataset:
-    """Re-virtualize all files for a group locally (not via Lithops).
-
-    Used as a fallback when appending new variables to an existing group
-    fails due to incompatible time axes. Returns a merged virtual dataset
-    containing all variables.
-    """
-    all_urls = batch['all_urls']
-    bin_time = batch.get('bin_time', True)
-    path = batch['path']
-
-    logger.info("Re-virtualizing full group %s (%d files) for rewrite",
-                path, len(all_urls))
-
-    # Explicit region required: this runs locally (not on Lambda), so obstore
-    # can't auto-detect the region and defaults to us-east-1.
-    store = obstore.store.from_url(SOURCE_BUCKET, skip_signature=True, region="us-west-2")
-    registry = ObjectStoreRegistry({SOURCE_BUCKET: store})
-
-    vds, nc3_fallbacks = virtualize_and_combine_batch(all_urls, registry, bin_time=bin_time)
-    if nc3_fallbacks:
-        logger.info("Full-group rewrite %s: %d NetCDF3 fallbacks", path, len(nc3_fallbacks))
-
-    return vds
-
-
 def batch_write_func(batch: Tuple[Tuple[str], List[Dict[str, Union[str, int]]]], vds: xr.Dataset, repo: icechunk.Repository, local_storage: bool = False, max_retries: int = 50) -> Dict[str, Any]:
     """Wrap writing to icechunk in error handling. Retries with fresh sessions on stale parent errors.
 
     Each attempt runs in a separate thread with a timeout to detect Rust-level
     deadlocks caused by connection pool poisoning (icechunk issue #1586).
 
-    If the write fails due to incompatible time axes and the batch includes
-    'all_urls' (full file list), falls back to re-virtualizing all files
-    locally and overwriting the entire group.
+    A batch marked 'rewrite' replaces a group that exists but lacks variables:
+    it is written whole from the full file list, the old group deleted in the same commit.
     """
     import time as _time
     import random as _random
     path = batch['path']
     commit_msg = f"Added {path}"
     last_error = None
+    replace = bool(batch.get('rewrite'))
+    if replace:
+        commit_msg = f"Rewrote {path} (full group with updated variables)"
     for attempt in range(max_retries):
         # Run the write attempt in a disposable thread with a timeout.
         # If the icechunk Rust runtime is deadlocked, the thread will hang
@@ -412,7 +404,7 @@ def batch_write_func(batch: Tuple[Tuple[str], List[Dict[str, Union[str, int]]]],
         def _attempt():
             try:
                 result_holder['commit_id'] = _single_write_attempt(
-                    repo, vds, path, commit_msg
+                    repo, vds, path, commit_msg, replace=replace
                 )
             except BaseException as e:
                 error_holder['error'] = e
@@ -456,32 +448,6 @@ def batch_write_func(batch: Tuple[Tuple[str], List[Dict[str, Union[str, int]]]],
         e = error_holder.get('error')
         last_error = e
         err_str = str(e)
-
-        # Time axis mismatch: fall back to full-group rewrite if we have all_urls
-        if _is_time_mismatch_error(err_str) and 'all_urls' in batch:
-            print(f"    {path}: time axis mismatch, falling back to full-group rewrite")
-            try:
-                vds = _revirtualize_full_group(batch)
-                commit_msg = f"Rewrote {path} (full group with updated variables)"
-                # Delete the existing group so the rewrite starts clean
-                _delete_group(repo, path)
-                # Remove all_urls so subsequent retries don't re-trigger fallback
-                del batch['all_urls']
-                last_error = None
-                continue
-            except Exception as rewrite_err:
-                return {
-                    "success": False,
-                    "batch": batch,
-                    "error": f"Full-group rewrite failed: {rewrite_err}",
-                }
-        elif _is_time_mismatch_error(err_str):
-            # No all_urls available (shouldn't happen for partial updates)
-            return {
-                "success": False,
-                "batch": batch,
-                "error": err_str,
-            }
 
         retryable = (
             "expected parent" in err_str
@@ -787,6 +753,8 @@ def process_all_files(
     session = repo.readonly_session(branch="main")
     group_prefix = store_config["group_prefix"]
 
+    skip_list = load_skip_list()
+
     try:
         root = zarr.open(session.store, mode='r')
         print('Found groups in the store. Checking for missing variables...')
@@ -799,17 +767,16 @@ def process_all_files(
                 batches_raw.append((name, group.to_dict('records')))
             else:
                 # Check for missing variables within the existing group
-                existing_vars = set(root[path].keys())
-                batch_vars = set(group['variable'].unique())
-                missing_vars = batch_vars - existing_vars
+                missing_vars = _missing_variables(
+                    root[path].keys(), root[path].attrs,
+                    zip(group['url'], group['variable']), skip_list,
+                )
                 if missing_vars:
-                    missing_files = group[group['variable'].isin(missing_vars)]
                     print(f'{path} exists but missing variables: {missing_vars}')
-                    # Store both missing-only and full file lists; the full list
-                    # is used as a fallback if the fast-path write fails due to
-                    # incompatible time axes.
-                    batches_raw.append((name, missing_files.to_dict('records'),
-                                        group.to_dict('records')))
+                    # Rebuild the whole group from the full file list. Writing only the
+                    # missing variables into the existing group would replace its time
+                    # coordinate and attributes with theirs.
+                    batches_raw.append((name, group.to_dict('records'), True))
                 else:
                     print(f'{path} exists (all variables present). Skipping')
     except zarr.errors.GroupNotFoundError:
@@ -819,18 +786,15 @@ def process_all_files(
             (name, group.to_dict('records'))
             for name, group in grouped
         ]
-    # Load skip list
-    skip_list = load_skip_list()
-
     batches = []
     total_skipped_files = 0
     for batch_raw in batches_raw:
-        # batch_raw is a 2-tuple (new group) or 3-tuple (partial update with fallback)
+        # batch_raw is a 2-tuple (new group) or 3-tuple (existing group to rebuild whole)
         if len(batch_raw) == 3:
-            (name, batch_files, all_batch_files) = batch_raw
+            (name, batch_files, rewrite) = batch_raw
         else:
             (name, batch_files) = batch_raw
-            all_batch_files = None
+            rewrite = False
         # parse batch input
         (institution_id, source_id, experiment_id) = name
         urls = [bf['url'] for bf in batch_files]
@@ -851,11 +815,8 @@ def process_all_files(
             'urls': urls,
             'bin_time': store_config['bin_time'],
         }
-        # Include full file list for fallback rewrite when appending to existing groups
-        if all_batch_files is not None:
-            all_urls = [bf['url'] for bf in all_batch_files]
-            all_urls, _ = filter_urls_by_skip_list(all_urls, skip_list)
-            batch['all_urls'] = all_urls
+        if rewrite:
+            batch['rewrite'] = True
         batches.append(batch)
 
     if total_skipped_files:
@@ -995,6 +956,10 @@ def process_all_files(
     successful_writes = [r for r in writing_results if r.get("success")]
     failed_writes = [r for r in writing_results if not r.get("success")]
     print(f"Writing: {len(successful_writes)} successful, {len(failed_writes)} failed")
+    rewritten = [r['batch']['path'] for r in successful_writes if r['batch'].get('rewrite')]
+    if rewritten:
+        print(f"Rewrote {len(rewritten)} existing groups; their ignore_value annotations "
+              f"went with the old groups, so run --annotate-only again.")
 
     # Explicitly release heavy objects before returning so they don't
     # linger until the next store-type pass when running --store-type all
