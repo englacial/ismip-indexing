@@ -86,6 +86,8 @@ Resources:
                   - ecr:PutImage
                   - ecr:BatchGetImage
                   - ecr:GetDownloadUrlForLayer
+                  - ecr:GetRepositoryPolicy
+                  - ecr:SetRepositoryPolicy
                 Resource: !Sub arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/lithops_*
               - Effect: Allow
                 Action:
