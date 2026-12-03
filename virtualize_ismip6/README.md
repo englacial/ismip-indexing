@@ -315,9 +315,6 @@ aws iam put-role-policy \
     }'
 ```
 
-If Lithops is run without a bucket in its config, it creates its own
-(`lithops-us-west-2-<suffix>`), and the role then needs the same access to that bucket.
-
 ### 4. Lithops configuration
 
 `virtualize_ismip6/lithops_aws.yaml` is committed with the existing account's role ARN:
@@ -339,7 +336,7 @@ aws_lambda:
     architecture: x86_64
 
 aws_s3:
-    bucket: ismip6-icechunk
+    storage_bucket: ismip6-icechunk
     region: us-west-2
 ```
 
@@ -383,6 +380,12 @@ What the build does:
 3. Creates the ECR repository if needed (`lithops_v<version>_<suffix>/ismip6-icechunk`)
    and pushes the image. Lithops always calls `ecr:CreateRepository`, even when the
    repository exists.
+
+The `<suffix>` in the ECR repository and in the function name
+(`lithops-worker-<suffix>-...`) is the last four characters of the caller's AWS user or
+role ID. Each identity therefore gets its own image and function: the runtime CI builds
+under its role is not the one you use when running the pipeline under your own user, so
+build and deploy under the identity that will run the pipeline.
 
 A container image is used because the scientific Python stack is too large for a zipped
 Lambda function (250 MB limit).
