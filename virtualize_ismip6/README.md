@@ -379,11 +379,14 @@ uv run lithops hello -c virtualize_ismip6/lithops_aws.yaml
 
 Expected output of the last command: `Hello <username>! Lithops is working as expected :)`
 
-Repeat the build and deploy whenever `ismip6_helper/`, `requirements-lithops.txt` or
-`Dockerfile.lithops` changes. To replace an existing function, delete it first:
+Whenever `ismip6_helper/`, `requirements-lithops.txt` or `Dockerfile.lithops` changes,
+rebuild, **delete the existing function**, then deploy. Deploying over an existing
+function does nothing: Lithops reports success and the function keeps its old image.
 
 ```bash
+uv run lithops runtime build -f Dockerfile.lithops ismip6-icechunk -c virtualize_ismip6/lithops_aws.yaml
 uv run lithops runtime delete ismip6-icechunk -c virtualize_ismip6/lithops_aws.yaml
+uv run lithops runtime deploy ismip6-icechunk -c virtualize_ismip6/lithops_aws.yaml
 ```
 
 What the build does:
@@ -556,6 +559,12 @@ includes the change.
 repository already exists. In CI, set up the OIDC role
 ([above](#aws-access-for-ci)). The workflow builds before it deletes the old runtime, so
 a refused push leaves the deployed function in place.
+
+**Lambda runs old code after a rebuild** (for example `module 'ismip6_helper' has no
+attribute ...`): the function was not replaced. `lithops runtime deploy` treats a
+function that already exists as success and keeps its old image, so the old function has
+to be deleted first with `lithops runtime delete`. That command needs `lambda:ListTags`
+(it finds the runtime by the function's tags); check that it did not fail.
 
 **`exit status 142` on deploy:** the function cannot import its entry point. Check that
 `Dockerfile.lithops` copies and unpacks `lithops_lambda.zip` and sets

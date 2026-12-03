@@ -66,8 +66,8 @@ jobs:
           # Build and push the image first: if the push is refused (see "AWS access
           # for CI" in virtualize_ismip6/README.md) the deployed runtime is left alone.
           uv run lithops runtime build -f Dockerfile.lithops ismip6-icechunk -c virtualize_ismip6/lithops_aws.yaml
-          # Delete the existing runtime (ignore error if not exists) so deploy creates it from the new image
-          uv run lithops runtime delete ismip6-icechunk -c virtualize_ismip6/lithops_aws.yaml || true
+          # Delete the existing runtime so deploy creates it from the new image.
+          uv run lithops runtime delete ismip6-icechunk -c virtualize_ismip6/lithops_aws.yaml
           uv run lithops runtime deploy ismip6-icechunk -c virtualize_ismip6/lithops_aws.yaml
 
       - run: uv run python -m pytest virtualize_ismip6/tests/test_integration.py -v -s -W ignore::SyntaxWarning -m integration

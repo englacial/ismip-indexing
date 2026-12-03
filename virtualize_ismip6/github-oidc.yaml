@@ -99,6 +99,7 @@ Resources:
                   - lambda:UpdateFunctionConfiguration
                   - lambda:InvokeFunction
                   - lambda:TagResource
+                  - lambda:ListTags
                 Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:lithops-worker-*
               - Effect: Allow
                 Action: lambda:ListFunctions
