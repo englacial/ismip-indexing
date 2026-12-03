@@ -53,6 +53,23 @@ coordinate arrays are stored in the repository itself.
   merge because their time axis could not be reconciled with the group's.
 - **`ignore_value`, `valid_min`, `valid_max`** (variables): written by the annotation
   pass, see [step 5](#how-the-pipeline-works).
+- **Source-file attributes** (group): the global attributes of the NetCDF files the
+  group is built from, such as `institution`, `contact`, `references`, `source`,
+  `comment` and `Conventions` (`ismip6_helper.dataset_attrs.combine_source_attrs`).
+  - A key is kept when every file that carries it has the same value. A key whose
+    values differ between the files is dropped; this happens for per-file keys such as
+    `Variable` in some ISSM files and `history` in the SICOPOLIS files. A key present in
+    only some files is kept if those agree.
+  - Keys starting with `_` (`_NCProperties`) are left out, and the attributes above are
+    never taken from a file.
+  - Nothing is filled in: a group whose files lack `institution` or `contact`
+    (CPOM/BISICLES, for example) has none.
+  - `state` and `flux` groups are built from fewer files than `combined`, so a key can
+    survive there and be dropped in `combined`.
+- **`title`** (group): written by the pipeline, e.g.
+  `ISMIP6 Antarctic ice sheet projections: JPL1 ISSM exp05`. The ISMIP6 template title
+  in the Antarctic files reads "ISMIP6 Projections Greenland model output", so the
+  source title is kept under `source_title` instead.
 
 ### Reading the store
 
@@ -112,7 +129,7 @@ Steps:
    - Correct the grid coordinates.
    - Merge the batch: rechunk to one chunk per time step, compute the union time axis,
      and pad each variable to it (missing steps read as NaN).
-   - Add the CRS pointers.
+   - Add the CRS pointers and the source files' global attributes.
 4. **Write.** The driver writes each batch to its group and commits. Models are written
    in parallel; experiments within a model are written one after another. Conflicting
    commits are rebased automatically.
@@ -469,15 +486,68 @@ gh variable set ISMIP6_TESTS_ROLE_ARN --repo englacial/ismip-indexing --body "<t
 
 ## Maintenance scripts
 
-One-off fixes applied to a store that is already built. Each has a `--dry-run`. All
-three predate the v2 store, so read the script's docstring and check which store it
-points at before use.
+One-off fixes applied to a store that is already built. Each has a `--dry-run`. The
+last three predate the v2 store, so read the script's docstring and check which store
+it points at before use.
 
 | Script | What it did |
 |---|---|
+| `add_source_attrs_existing_store.py` | Adds the source files' global attributes and the `title` to every group of the v2 store ([usage](#adding-source-attributes-to-a-built-store)). A fresh build writes them itself. |
 | `fix_crs_existing_store.py` | Added the CRS pointers to the v1 store on source.coop (2026-11-20). A fresh build writes them itself. |
 | `normalize_time_existing_store.py` | Re-encoded every group's time axis to one epoch and calendar, in a single commit. Points at an earlier store in the `ismip6-icechunk` bucket. |
 | `rechunk_existing_store.py` | Split contiguous uncompressed arrays into one virtual chunk per time step, in a single commit. Points at an earlier store in the `ismip6-icechunk` bucket. |
+
+### Adding source attributes to a built store
+
+`add_source_attrs_existing_store.py` gives a store built before the pipeline passed the
+source attributes through the same group attributes a fresh build writes. It only adds
+group attributes: attributes a group already has, array metadata and chunk references
+are not changed. It works on a side branch, and `main` moves in a separate step:
+
+```bash
+# 1. Read-only report; anonymous access, nothing is written
+uv run python -m virtualize_ismip6.add_source_attrs_existing_store --dry-run
+
+# 2. One commit on a side branch (created from main if it does not exist)
+uv run python -m virtualize_ismip6.add_source_attrs_existing_store --apply \
+    --branch retrofit-source-attrs --write-creds sc_creds.json
+
+# 3. After checking the branch: move main to it and delete the branch
+uv run python -m virtualize_ismip6.add_source_attrs_existing_store --promote \
+    --branch retrofit-source-attrs --write-creds sc_creds.json
+```
+
+- For each group it takes the files the build would open (file index, skip list,
+  state/flux variable filter) and reads only their global attributes: about 10,000
+  files, which took 20 minutes. The values are cached in `.cache/ismip6_source_attrs.json`
+  (`--attrs-cache`), so `--apply` reuses what the dry run read. Delete the file to read
+  the source again.
+- The report gives, per store type, the number of groups that get new attributes, the
+  groups left without `institution` or `contact`, and the keys dropped because the
+  files of a group disagree. `--report FILE` also writes every group's attributes as
+  JSON.
+- `--apply` refuses `--branch main`, and writes nothing if a source file could not be
+  read. Run it again: a second run finds nothing to add and makes no commit.
+- `--promote` moves `main` only if every commit the branch has ahead of `main` was made
+  by this script, that is, if `main` is still at the snapshot the branch was created
+  from. To undo a promotion, reset `main` to the snapshot it prints.
+- The commit carries the metadata `script`, `ismip_indexing_git_sha`, `groups_changed`
+  and `date`.
+- `--store-prefix` selects another repository (default
+  `englacial/ismip6/icechunk-ais-v2`); `--local-storage PATH` runs against a local
+  repository, such as `test-output/test_icechunk` from a
+  [local build](#trying-it-locally-first).
+
+## Store changelog
+
+Changes to the public v2 store (`englacial/ismip6/icechunk-ais-v2`), oldest first. The
+last column says whether a store built from scratch with the current code already
+includes the change.
+
+| Date | `main` snapshot after | What | Script | PR | In a fresh build |
+|---|---|---|---|---|---|
+| 2026-12-01 | `9X199Q75BMHC8RXZ50XG` | Initial build: `combined`, `state` and `flux`, with the annotation pass | `virtualize_with_lithops_combine_variables.py` | | yes |
+| _pending_ | _pending_ | Source-file global attributes and `title` added to every group | `add_source_attrs_existing_store.py` | _pending_ | yes |
 
 ## Troubleshooting
 
