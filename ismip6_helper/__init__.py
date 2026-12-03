@@ -12,6 +12,7 @@ Main modules:
 - grid_utils: Functions for handling ISMIP6 grid coordinates and projections
 - index: Functions for indexing and caching ISMIP6 file metadata
 - time_utils: Functions for fixing time encoding issues in ISMIP6 files
+- dataset_attrs: Combining the global attributes of a group's source files
 """
 
 # Source data location (public, anonymous read)
@@ -64,6 +65,10 @@ from .ignore_value import (
     annotate_store_group,
 )
 
+from .dataset_attrs import (
+    combine_source_attrs,
+)
+
 __version__ = "0.1.0"
 
 __all__ = [
@@ -102,4 +107,6 @@ __all__ = [
     "detect_ignore_value",
     "compute_valid_range",
     "annotate_store_group",
+    # Source-file attributes
+    "combine_source_attrs",
 ]
