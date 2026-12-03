@@ -98,7 +98,7 @@ This store contains virtual references to chunks in the source NetCDF files -- n
 - **`state/`** -- State variables only (e.g. `lithk`, `orog`, `base`), native time resolution
 - **`flux/`** -- Flux variables only (e.g. `acabf`, `dlithkdt`), native time resolution
 
-See [virtualize_ismip6/ICECHUNK_STORE.md](virtualize_ismip6/ICECHUNK_STORE.md) for details on the store structure and how the pipeline works.
+See [virtualize_ismip6/README.md](virtualize_ismip6/README.md) for details on the store structure and how the pipeline works.
 
 ### Data overview
 
@@ -149,7 +149,7 @@ python virtualize_ismip6/virtualize_with_lithops_combine_variables.py \
 Note: the `sc_creds.json` input file is copied from source.coop as the temporary
 credentials for write access.
 
-See `python virtualize_ismip6/virtualize_with_lithops_combine_variables.py --help` for all options, and [virtualize_ismip6/lithops_aws.md](virtualize_ismip6/lithops_aws.md) for AWS infrastructure setup.
+See `python virtualize_ismip6/virtualize_with_lithops_combine_variables.py --help` for all options, and [virtualize_ismip6/README.md](virtualize_ismip6/README.md) for AWS infrastructure setup.
 
 ### Python API
 
