@@ -118,6 +118,19 @@ def _missing_variables(existing, group_attrs, records, skip_list) -> set:
     return wanted - set(existing) - omitted
 
 
+def filter_files_for_store_type(files_df, store_type: str):
+    """The rows of the file index a store type is built from: all of them for
+    ``combined``, the state or the flux variables for ``state`` and ``flux``."""
+    variable_filter = STORE_TYPE_CONFIG[store_type]["filter"]
+    if variable_filter is None:
+        return files_df
+    if variable_filter == "ST":
+        allowed_vars = ismip6_helper.get_state_variables()
+    else:
+        allowed_vars = ismip6_helper.get_flux_variables()
+    return files_df[files_df['variable'].isin(allowed_vars)]
+
+
 def _parse_region_from_url(url: str) -> str:
     """'AIS' or 'GrIS' from an ISMIP6 file URL: the ``Projection-AIS`` / ``Projection-GIS``
     directory first, else the region token of the file name (``acabf_AIS_AWI_PISM1_exp13.nc``)."""
@@ -129,6 +142,25 @@ def _parse_region_from_url(url: str) -> str:
     if token in ('GIS', 'GRIS'):
         return 'GrIS'
     raise ValueError(f"cannot tell the ice sheet of {url!r}: no Projection-AIS/GIS directory or AIS/GIS token")
+
+
+def _group_source_attrs(urls: List[str], per_file_attrs: List[dict]) -> dict:
+    """The group attributes that come from the global attributes of its source files
+    (see ``ismip6_helper.combine_source_attrs``).
+
+    Institution, model and experiment come from the file path, as in the file index:
+    a group name cannot be split back into them (``ILTS_PIK_SICOPOLIS1``).
+    """
+    parsed = ismip6_helper.parse_ismip6_path(urls[0])
+    if parsed is None:
+        raise ValueError(f"cannot tell institution, model and experiment of {urls[0]!r}")
+    return ismip6_helper.combine_source_attrs(
+        per_file_attrs,
+        region=_parse_region_from_url(urls[0]),
+        institution=parsed['institution'],
+        model=parsed['model_name'],
+        experiment=parsed['experiment'],
+    )
 
 
 def infer_cloud_backend(config_file: str) -> str:
@@ -222,6 +254,9 @@ def _open_netcdf3_via_download(url: str, s3_store, registry,
                 real_keep = real_ds[vars_to_load].load()
                 vds_keep = vds.drop_vars(vars_to_load, errors='ignore')
                 vds = xr.merge([real_keep, vds_keep])
+            # The file's global attributes as scipy decodes them, whether or not
+            # anything was loaded (kerchunk turns every value into a string).
+            vds.attrs = dict(real_ds.attrs)
 
         # Rewrite paths: file:///tmp/foo.nc → s3://source.coop/...
         old_path = f"file://{tmp_path}"
@@ -255,6 +290,7 @@ def virtualize_and_combine_batch(urls: List[str], registry: ObjectStoreRegistry,
 
     # virtualize and append all needed metadata (for now just the variable)
     vdatasets = []
+    source_attrs = []
     nc3_fallbacks = []
     for url in urls:
         # Try HDF5 (NetCDF4) first, fall back to NetCDF3. Some batches contain
@@ -274,6 +310,9 @@ def virtualize_and_combine_batch(urls: List[str], registry: ObjectStoreRegistry,
                            os.path.basename(url), hdf5_err)
             nc3_fallbacks.append(os.path.basename(url))
             vds_var = _open_netcdf3_via_download(url, s3_store, registry, loadable_variables)
+        # The file's global attributes, taken before the fixers below touch the dataset;
+        # the merge drops dataset attributes.
+        source_attrs.append(dict(vds_var.attrs))
         # apply ismip specific fixer functions
         # fix_time_encoding cleans up malformed attributes (typos, missing calendar, etc.)
         # normalize_time_encoding transforms values to standard epoch/calendar - this works
@@ -295,6 +334,11 @@ def virtualize_and_combine_batch(urls: List[str], registry: ObjectStoreRegistry,
     omitted = _omitted_variables(urls, vds.variables)
     if omitted:
         vds.attrs[OMITTED_VARIABLES_ATTR] = " ".join(omitted)
+
+    # The source files' global attributes (title, institution, contact, ...). The
+    # attributes set above are the pipeline's own and are not overwritten.
+    for key, value in _group_source_attrs(urls, source_attrs).items():
+        vds.attrs.setdefault(key, value)
 
     return vds, nc3_fallbacks
 
@@ -734,12 +778,8 @@ def process_all_files(
     # Filter by variable type for state/flux stores
     store_config = STORE_TYPE_CONFIG[store_type]
     if store_config["filter"] is not None:
-        if store_config["filter"] == "ST":
-            allowed_vars = ismip6_helper.get_state_variables()
-        else:
-            allowed_vars = ismip6_helper.get_flux_variables()
-        files_df = files_df[files_df['variable'].isin(allowed_vars)]
-        print(f"  Filtered to {store_config['filter']} variables: {len(files_df)} files ({len(allowed_vars)} variable names)")
+        files_df = filter_files_for_store_type(files_df, store_type)
+        print(f"  Filtered to {store_config['filter']} variables: {len(files_df)} files")
 
     # Step 2: Group by model and experiment and create
     print("\nStep 2/3: Grouping files by model and experiment...")
