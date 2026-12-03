@@ -14,5 +14,5 @@ aws_lambda:
     architecture: x86_64
 
 aws_s3:
-    bucket: ismip6-icechunk
+    storage_bucket: ismip6-icechunk
     region: us-west-2
