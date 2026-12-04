@@ -11,15 +11,19 @@ source NetCDF files on source.coop; the model output itself is not copied.
 | What | Where |
 |---|---|
 | Source NetCDF files | `s3://us-west-2.opendata.source.coop/englacial/ismip6/` |
-| Store, Icechunk format v2 | `s3://us-west-2.opendata.source.coop/englacial/ismip6/icechunk-ais-v2/` |
+| Store (current), Icechunk format v2 | `s3://us-west-2.opendata.source.coop/englacial/ismip6/icechunk-ais-v2/` |
 | Store, Icechunk format v1 (deprecated) | `s3://us-west-2.opendata.source.coop/englacial/ismip6/icechunk-ais/` |
 
 All are publicly readable with anonymous S3 access in region `us-west-2`.
 
 The v1 store was written with icechunk 1.x. The pipeline now pins icechunk 2.3, which
 writes format v2. A v2 repository cannot be read by icechunk 1.x or by older JavaScript
-readers, so the v1 store was not upgraded in place: the v2 store was built beside it
-with `--store-prefix englacial/ismip6/icechunk-ais-v2`.
+readers, so the v1 store was not upgraded in place: the v2 store was built beside it.
+
+The v2 store is the one the pipeline writes by default and the one the notebooks and
+examples read. The v1 store is no longer updated (it lacks the source-file attributes,
+for instance); it stays in place because the
+[ismip-viewer](https://github.com/englacial/ismip-viewer) still reads it.
 
 ### Layout
 
@@ -220,9 +224,9 @@ uv run python virtualize_ismip6/virtualize_with_lithops_combine_variables.py \
     --annotate-only
 ```
 
-`--store-prefix` selects the repository. **Without it the script targets the v1 prefix
-`englacial/ismip6/icechunk-ais`.** A prefix that does not exist yet is created as a new
-repository.
+`--store-prefix` selects the repository. It is spelled out above so the target is
+visible; without it the script uses the same v2 prefix. A prefix that does not exist yet
+is created as a new repository.
 
 Other options (`--help` lists all):
 

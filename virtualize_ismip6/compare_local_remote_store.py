@@ -62,7 +62,7 @@ def open_local_repo(path: str) -> icechunk.Repository:
 def open_remote_repo() -> icechunk.Repository:
     storage = icechunk.s3_storage(
         bucket="us-west-2.opendata.source.coop",
-        prefix="englacial/ismip6/icechunk-ais",
+        prefix="englacial/ismip6/icechunk-ais-v2",
         region="us-west-2",
         anonymous=True,
     )
