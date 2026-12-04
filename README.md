@@ -18,7 +18,7 @@ If you're interested in **using** this ISMIP 6 dataset, there are a couple of op
 ### Accesing the virtualized ISMIP 6 dataset with Xarray
 
 There's some boilerplate code to open the dataset. Don't worry - you can just copy and paste this part.
-It is tested with icechunk 2.3 (`pip install "icechunk>=2.3" xarray`); the store is in the Icechunk 1 format, so icechunk 1.1.13 or later also reads it.
+It needs icechunk 2 or later (`pip install "icechunk>=2.3" xarray`): the store is in the Icechunk 2 format, which icechunk 1.x cannot read.
 
 ```python
 import icechunk
@@ -28,7 +28,7 @@ SOURCE_BUCKET = "s3://us-west-2.opendata.source.coop/englacial/ismip6"
 
 storage = icechunk.s3_storage(
     bucket="us-west-2.opendata.source.coop",
-    prefix="englacial/ismip6/icechunk-ais",
+    prefix="englacial/ismip6/icechunk-ais-v2",
     region="us-west-2",
     anonymous=True,
 )
@@ -89,14 +89,18 @@ Public, anonymous read access. No authentication required. For citation guidance
 The ingest pipeline writes a virtualized Icechunk store to:
 
 ```
-s3://us-west-2.opendata.source.coop/englacial/ismip6/icechunk-ais/
+s3://us-west-2.opendata.source.coop/englacial/ismip6/icechunk-ais-v2/
 ```
+
+An older copy in the Icechunk 1 format remains at `.../englacial/ismip6/icechunk-ais/`. It is deprecated and no longer updated; the online viewer still reads it.
 
 This store contains virtual references to chunks in the source NetCDF files -- no data is duplicated. It is organized into three top-level groups:
 
 - **`combined/`** -- All variables merged per model+experiment, with time binned to annual resolution
 - **`state/`** -- State variables only (e.g. `lithk`, `orog`, `base`), native time resolution
 - **`flux/`** -- Flux variables only (e.g. `acabf`, `dlithkdt`), native time resolution
+
+Each model+experiment group also carries the global attributes of its source files where they agree (`institution`, `contact`, `references`, ...) and a `title`. Some models' files do not have all of these, so about a fifth of the groups lack `institution` or `contact`.
 
 See [virtualize_ismip6/README.md](virtualize_ismip6/README.md) for details on the store structure and how the pipeline works.
 
@@ -174,4 +178,6 @@ Key modules:
 - `time_utils` -- Time encoding normalization
 - `merge_virtual` -- Union time axis computation and manifest padding
 - `variable_classification` -- State/flux variable classification
+- `rechunk_virtual` -- Per-time-step chunking of virtual references
+- `dataset_attrs` -- Group attributes from the source files' global attributes
 - `ignore_value` -- Sentinel value detection and annotation

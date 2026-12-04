@@ -39,7 +39,9 @@ S3_PUT_COST_PER_REQUEST = 0.000005
 SOURCE_BUCKET = ismip6_helper.SOURCE_DATA_URL
 
 # Unified store prefix: all store types live under a single icechunk repo
-UNIFIED_STORE_PREFIX = "englacial/ismip6/icechunk-ais"
+# (icechunk-ais-v2 is the current public store; icechunk-ais is the older spec-v1 store,
+# kept for the ismip-viewer and no longer written by this pipeline)
+UNIFIED_STORE_PREFIX = "englacial/ismip6/icechunk-ais-v2"
 
 # Store type configurations: controls group prefix, time binning, and variable filtering
 STORE_TYPE_CONFIG = {
@@ -552,8 +554,7 @@ def get_repo_kwargs(local_storage: bool = False, cloud_backend: str = "aws", wri
         write_creds: Path to JSON file with source.coop store write credentials.
             If None, credentials are read from the environment.
         store_prefix: Bucket prefix of the repository (default UNIFIED_STORE_PREFIX);
-            a new prefix such as ``englacial/ismip6/icechunk-ais-v2`` builds a second
-            store beside the existing one.
+            a prefix that does not exist yet builds a new store beside the existing one.
     """
     s3_prefix = store_prefix or UNIFIED_STORE_PREFIX
     if local_storage:
@@ -1055,8 +1056,8 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--store-prefix", default=None,
-        help=f"bucket prefix of the Icechunk repository (default {UNIFIED_STORE_PREFIX}); a new prefix "
-             "such as englacial/ismip6/icechunk-ais-v2 builds a second store beside the existing one",
+        help=f"bucket prefix of the Icechunk repository (default {UNIFIED_STORE_PREFIX}); a prefix "
+             "that does not exist yet builds a new store beside the existing one",
     )
     parser.add_argument(
         "--store-type", default="all",

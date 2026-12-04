@@ -65,7 +65,7 @@ class TestGetRepoKwargs:
 
         mock_s3.assert_called_once_with(
             bucket="us-west-2.opendata.source.coop",
-            prefix="englacial/ismip6/icechunk-ais",
+            prefix="englacial/ismip6/icechunk-ais-v2",
             region="us-west-2",
             from_env=True,
         )
@@ -93,7 +93,7 @@ class TestGetRepoKwargs:
 
         mock_s3.assert_called_once_with(
             bucket="us-west-2.opendata.source.coop",
-            prefix="englacial/ismip6/icechunk-ais",
+            prefix="englacial/ismip6/icechunk-ais-v2",
             region="us-west-2",
             access_key_id="AKID",
             secret_access_key="SECRET",
@@ -285,21 +285,21 @@ class TestStoreTypeConfig:
 
     def test_combined_config(self):
         cfg = virt.STORE_TYPE_CONFIG["combined"]
-        assert cfg["prefix"] == "englacial/ismip6/icechunk-ais"
+        assert cfg["prefix"] == "englacial/ismip6/icechunk-ais-v2"
         assert cfg["group_prefix"] == "combined"
         assert cfg["bin_time"] is True
         assert cfg["filter"] is None
 
     def test_state_config(self):
         cfg = virt.STORE_TYPE_CONFIG["state"]
-        assert cfg["prefix"] == "englacial/ismip6/icechunk-ais"
+        assert cfg["prefix"] == "englacial/ismip6/icechunk-ais-v2"
         assert cfg["group_prefix"] == "state"
         assert cfg["bin_time"] is False
         assert cfg["filter"] == "ST"
 
     def test_flux_config(self):
         cfg = virt.STORE_TYPE_CONFIG["flux"]
-        assert cfg["prefix"] == "englacial/ismip6/icechunk-ais"
+        assert cfg["prefix"] == "englacial/ismip6/icechunk-ais-v2"
         assert cfg["group_prefix"] == "flux"
         assert cfg["bin_time"] is False
         assert cfg["filter"] == "FL"
@@ -325,7 +325,7 @@ class TestGetRepoKwargsUnifiedPrefix:
 
         mock_s3.assert_called_once_with(
             bucket="us-west-2.opendata.source.coop",
-            prefix="englacial/ismip6/icechunk-ais",
+            prefix="englacial/ismip6/icechunk-ais-v2",
             region="us-west-2",
             from_env=True,
         )
