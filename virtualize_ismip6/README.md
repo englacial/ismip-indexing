@@ -490,16 +490,17 @@ gh variable set ISMIP6_TESTS_ROLE_ARN --repo englacial/ismip-indexing --body "<t
 
 ## Maintenance scripts
 
-One-off fixes applied to a store that is already built. Each has a `--dry-run`. The
-last three predate the v2 store, so read the script's docstring and check which store
-it points at before use.
+One-off fixes applied to a store that is already built. Each has a `--dry-run`.
 
 | Script | What it did |
 |---|---|
 | `add_source_attrs_existing_store.py` | Adds the source files' global attributes and the `title` to every group of the v2 store ([usage](#adding-source-attributes-to-a-built-store)). A fresh build writes them itself. |
-| `fix_crs_existing_store.py` | Added the CRS pointers to the v1 store on source.coop (2026-11-20). A fresh build writes them itself. |
-| `normalize_time_existing_store.py` | Re-encoded every group's time axis to one epoch and calendar, in a single commit. Points at an earlier store in the `ismip6-icechunk` bucket. |
-| `rechunk_existing_store.py` | Split contiguous uncompressed arrays into one virtual chunk per time step, in a single commit. Points at an earlier store in the `ismip6-icechunk` bucket. |
+| `fix_crs_existing_store.py` | Added the CRS pointers to the v1 store on source.coop (2026-11-20); it points at the v1 prefix. A fresh build writes them itself. |
+
+Two earlier scripts, `normalize_time_existing_store.py` and `rechunk_existing_store.py`,
+fixed stores that predate source.coop. The build does both jobs itself now
+(`ismip6_helper.time_utils`, `ismip6_helper.rechunk_virtual`), and the scripts were
+removed; they are in the git history.
 
 ### Adding source attributes to a built store
 
@@ -597,6 +598,5 @@ moved to AWS because GCS rate-limits repeated updates of a single object, and ev
 Icechunk commit updates the same branch pointer; that forced the writes to run one at a
 time and made a full build take about six hours.
 
-`lithops_gcp.yaml` and the `gcp` code paths in the script remain but are not maintained.
-The old setup notes are in the git history: `virtualize_ismip6/CLOUD_SETUP.md` before
-this file replaced it.
+The Google Cloud config and code paths have been removed. They and the old setup notes
+(`virtualize_ismip6/CLOUD_SETUP.md`) are in the git history.

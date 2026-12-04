@@ -1,3 +1,14 @@
+"""Build the virtual Icechunk store of the ISMIP6 Antarctic model outputs.
+
+The driver (this script) indexes the source NetCDF files on source.coop, groups them by
+institution, model and experiment, and has Lithops workers (AWS Lambda, or this machine
+with ``--local-execution``) virtualize each group. It then writes every group to the
+store and commits; ``--annotate-only`` runs the separate ignore-value pass. Three store
+types are built: ``combined``, ``state`` and ``flux``.
+
+See ``virtualize_ismip6/README.md`` for how to run it and for the AWS setup.
+"""
+
 import argparse
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -166,18 +177,19 @@ def _group_source_attrs(urls: List[str], per_file_attrs: List[dict]) -> dict:
 
 
 def infer_cloud_backend(config_file: str) -> str:
-    """Infer the cloud backend ('aws' or 'gcp') from a lithops config file."""
+    """Infer where the workers run ('aws' or 'local') from a lithops config file."""
     with open(config_file) as f:
         config = yaml.safe_load(f)
     backend = config.get('lithops', {}).get('backend', '')
     if 'aws' in backend:
         return 'aws'
-    elif 'gcp' in backend or 'google' in backend:
-        return 'gcp'
     elif backend == 'localhost':
         return 'local'
     else:
-        raise ValueError(f"Cannot infer cloud backend from lithops config backend: {backend!r}")
+        raise ValueError(
+            f"Unsupported lithops backend {backend!r}: this pipeline runs on AWS Lambda "
+            "(aws_lambda) or on this machine (localhost)"
+        )
 
 
 def _rewrite_manifest_paths(vds: xr.Dataset, old_path: str, new_path: str) -> xr.Dataset:
@@ -549,8 +561,8 @@ def get_repo_kwargs(local_storage: bool = False, cloud_backend: str = "aws", wri
 
     Args:
         local_storage: Use local filesystem storage instead of cloud.
-        cloud_backend: 'aws' or 'gcp'. Determines which object store and
-            concurrency settings to use.
+        cloud_backend: 'aws' or 'local', where the workers run. The store is on S3
+            (source.coop) either way, unless ``local_storage`` is set.
         write_creds: Path to JSON file with source.coop store write credentials.
             If None, credentials are read from the environment.
         store_prefix: Bucket prefix of the repository (default UNIFIED_STORE_PREFIX);
@@ -559,7 +571,7 @@ def get_repo_kwargs(local_storage: bool = False, cloud_backend: str = "aws", wri
     s3_prefix = store_prefix or UNIFIED_STORE_PREFIX
     if local_storage:
         storage = icechunk.local_filesystem_storage("test-output/test_icechunk")
-    elif cloud_backend == "aws":
+    else:
         storage_kwargs = dict(
             bucket="us-west-2.opendata.source.coop",
             prefix=s3_prefix,
@@ -586,12 +598,6 @@ def get_repo_kwargs(local_storage: bool = False, cloud_backend: str = "aws", wri
         else:
             storage_kwargs["from_env"] = True
         storage = icechunk.s3_storage(**storage_kwargs)
-    else:  # gcp
-        storage = icechunk.gcs_storage(
-            bucket="ismip6-icechunk",
-            prefix="combined-variables-2025-12-19-v2",
-            from_env=True,
-        )
 
     config = icechunk.RepositoryConfig.default()
     config.set_virtual_chunk_container(
@@ -600,8 +606,7 @@ def get_repo_kwargs(local_storage: bool = False, cloud_backend: str = "aws", wri
             store=icechunk.s3_store(region="us-west-2", anonymous=True)
         )
     )
-    # S3 handles higher concurrency than GCS
-    config.max_concurrent_requests = 10 if cloud_backend == "aws" else 3
+    config.max_concurrent_requests = 10
 
     credentials = icechunk.containers_credentials({
         SOURCE_BUCKET + "/": None
@@ -1026,7 +1031,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--config", default="lithops_aws.yaml",
         help="Lithops config file (default: lithops_aws.yaml). "
-             "Use lithops_gcp.yaml for Google Cloud, lithops_local.yaml for local execution."
+             "Use lithops_local.yaml to run the workers on this machine."
     )
     parser.add_argument(
         "--local-storage", action="store_true",
@@ -1100,12 +1105,7 @@ if __name__ == "__main__":
         import sys
         sys.exit(0)
 
-    # Default: concurrent writes on AWS, sequential on GCP (due to rate limits)
     concurrent_writes = not args.sequential_writes
-    if cloud_backend == "gcp" and not args.sequential_writes:
-        print("Note: GCP backend detected. Using sequential writes by default "
-              "(GCS rate-limits ref file mutations). Pass --sequential-writes=false to override.")
-        concurrent_writes = False
 
     if len(store_types) > 1:
         # Run each store type in a separate subprocess to ensure full cleanup

@@ -5,9 +5,10 @@ build-backend = "hatchling.build"
 [project]
 name = "ismip6-helper"
 version = "0.1.0"
-description = "Helper utilities for loading ISMIP6 outputs"
+description = "Pipeline and helpers that virtualize the ISMIP6 Antarctic model outputs into an Icechunk store"
 readme = "README.md"
 requires-python = "==3.12.*"
+license = "MIT"
 authors = [
     { name = "Thomas Teisberg" },
 ]
@@ -21,7 +22,6 @@ classifiers = [
 ]
 
 dependencies = [
-    "coiled>=1.129.3",
     "cftime>=1.6.5",
     "dask>=2025.11.0",
     "fsspec>=2025.9.0",
@@ -41,9 +41,8 @@ dependencies = [
     "virtualizarr>=2.8",
     "xarray>=2026.2",
     "zarr>=3.4",
-    "lithops[gcp]>=3.6.2",
+    "lithops>=3.6.2",
     "kerchunk>=0.2.9",
-    "google-cloud>=0.34.0",
 ]
 
 [project.optional-dependencies]
@@ -66,7 +65,7 @@ notebook = [
 
 [tool.pytest.ini_options]
 markers = [
-    "integration: tests that require real cloud credentials (AWS/GCP)",
+    "integration: tests that require real cloud credentials (AWS)",
 ]
 
 [tool.hatch.build.targets.wheel]
