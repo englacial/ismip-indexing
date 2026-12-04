@@ -208,10 +208,12 @@ class TestIcechunkS3:
 class TestLithopsLambda:
     """Test that Lithops can invoke a function on AWS Lambda.
 
-    NOTE: These tests require a deployed Lithops Lambda runtime.
-    The runtime is built and deployed locally (not in CI) via:
-        uv run lithops runtime build -f Dockerfile.lithops -c virtualize_ismip6/lithops_aws.yaml ismip6-icechunk
-    If the runtime is not deployed, these tests will fail.
+    NOTE: These tests require a deployed Lithops Lambda runtime built from the code
+    under test. CI rebuilds and redeploys it before running them
+    (.github/workflows/test.yml); to run them yourself, build, delete and deploy the
+    runtime under your own AWS identity first (virtualize_ismip6/README.md,
+    "Build and deploy the Lambda runtime"). Against a missing or stale runtime
+    these tests fail.
     """
 
     def test_hello_function(self, test_prefix):

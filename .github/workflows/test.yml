@@ -27,32 +27,13 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uv python install 3.12
 
-      # The role comes from virtualize_ismip6/github-oidc.yaml; while the
-      # variable is unset the job falls back to the encrypted user keys.
+      # The role comes from virtualize_ismip6/github-oidc.yaml; its ARN is the
+      # repository variable ISMIP6_TESTS_ROLE_ARN. No AWS keys are stored.
       - name: Assume the tests role (OIDC)
-        if: vars.ISMIP6_TESTS_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.ISMIP6_TESTS_ROLE_ARN }}
           aws-region: us-west-2
-
-      - name: Decrypt AWS credentials
-        if: vars.ISMIP6_TESTS_ROLE_ARN == ''
-        env:
-          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
-        run: |
-          curl -LO https://github.com/mozilla/sops/releases/download/v3.8.1/sops-v3.8.1.linux.amd64
-          chmod +x sops-v3.8.1.linux.amd64
-          sudo mv sops-v3.8.1.linux.amd64 /usr/local/bin/sops
-          # Decrypt credentials
-          sops -d .github/encrypted/aws-credentials.enc.env > /tmp/aws-creds.env
-          # Register each value as a masked secret, then export as env var
-          while IFS='=' read -r key value; do
-            [[ "$key" =~ ^#.*$ || -z "$key" ]] && continue
-            echo "::add-mask::${value}"
-            echo "${key}=${value}" >> "$GITHUB_ENV"
-          done < /tmp/aws-creds.env
-          rm /tmp/aws-creds.env
 
       - run: uv sync --extra dev
 
