@@ -550,7 +550,7 @@ includes the change.
 | Date | `main` snapshot after | What | Script | PR | In a fresh build |
 |---|---|---|---|---|---|
 | 2026-12-01 | `9X199Q75BMHC8RXZ50XG` | Initial build: `combined`, `state` and `flux`, with the annotation pass | `virtualize_with_lithops_combine_variables.py` | | yes |
-| _pending_ | _pending_ | Source-file global attributes and `title` added to every group | `add_source_attrs_existing_store.py` | _pending_ | yes |
+| 2026-12-04 | `J7ZPDPKCCV0N61XVQHRG` | Source-file global attributes and `title` added to every group (1,317 groups, one commit) | `add_source_attrs_existing_store.py` | #17 | yes |
 
 ## Troubleshooting
 
