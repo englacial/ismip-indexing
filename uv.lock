@@ -279,6 +279,20 @@ wheels = [
 ]
 
 [[package]]
+name = "boto3"
+version = "1.41.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "botocore" },
+    { name = "jmespath" },
+    { name = "s3transfer" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5b/81/450cd4143864959264a3d80f9246175a20de8c1e50ec889c710eaa28cdd9/boto3-1.41.5.tar.gz", hash = "sha256:bc7806bee681dfdff2fe2b74967b107a56274f1e66ebe4d20dc8eee1ea408d17", size = 111594, upload-time = "2025-11-26T20:27:47.021Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3c/56/f47a80254ed4991cce9a2f6d8ae8aafbc8df1c3270e966b2927289e5a12f/boto3-1.41.5-py3-none-any.whl", hash = "sha256:bb278111bfb4c33dca8342bda49c9db7685e43debbfa00cc2a5eb854dd54b745", size = 139344, upload-time = "2025-11-26T20:27:45.571Z" },
+]
+
+[[package]]
 name = "botocore"
 version = "1.41.5"
 source = { registry = "https://pypi.org/simple" }
@@ -900,6 +914,7 @@ name = "ismip6-helper"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "boto3" },
     { name = "cftime" },
     { name = "dask" },
     { name = "fsspec" },
@@ -907,7 +922,7 @@ dependencies = [
     { name = "h5py" },
     { name = "icechunk" },
     { name = "kerchunk" },
-    { name = "lithops" },
+    { name = "lithops", extra = ["aws"] },
     { name = "matplotlib" },
     { name = "netcdf4" },
     { name = "numpy" },
@@ -942,6 +957,7 @@ notebook = [
 [package.metadata]
 requires-dist = [
     { name = "bokeh", marker = "extra == 'notebook'" },
+    { name = "boto3", specifier = ">=1.41" },
     { name = "cftime", specifier = ">=1.6.5" },
     { name = "dask", specifier = ">=2025.11.0" },
     { name = "fsspec", specifier = ">=2025.9.0" },
@@ -955,7 +971,7 @@ requires-dist = [
     { name = "jupyter-bokeh", marker = "extra == 'notebook'", specifier = ">=4.0.0" },
     { name = "jupyterlab", marker = "extra == 'notebook'", specifier = ">=4.5.6" },
     { name = "kerchunk", specifier = ">=0.2.9" },
-    { name = "lithops", specifier = ">=3.6.2" },
+    { name = "lithops", extras = ["aws"], specifier = ">=3.6.2" },
     { name = "matplotlib", specifier = ">=3.10.7" },
     { name = "netcdf4", specifier = ">=1.7.0" },
     { name = "numpy", specifier = ">=2.3.4" },
@@ -1332,6 +1348,11 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/6f/36/46b9218b3e3cd1e79a3440e8058f29f8ebd7e7ca70cb38da6dd84a92fa5b/lithops-3.6.2.tar.gz", hash = "sha256:786a16edced8fdbd0129055107dce8c04f95d16bd673d6c02d55a239c463b78b", size = 276112, upload-time = "2025-09-13T13:55:12.861Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c7/a3/f06f296ad1a8eb0519996bda0e748905664526897f465ef48bf9800b12fc/lithops-3.6.2-py3-none-any.whl", hash = "sha256:b04401164c9c45278422d28e1a667a934c62b8d55d1ca9f2884e27cebf3a0584", size = 391820, upload-time = "2025-09-13T13:55:11.077Z" },
+]
+
+[package.optional-dependencies]
+aws = [
+    { name = "boto3" },
 ]
 
 [[package]]
@@ -2290,6 +2311,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ee/f3/8e6371436666aedfd16e63ff68a51b8a8fcf5f33a0eee33c35e0b2476b27/s3fs-2025.9.0.tar.gz", hash = "sha256:6d44257ef19ea64968d0720744c4af7a063a05f5c1be0e17ce943bef7302bc30", size = 77823, upload-time = "2025-09-02T19:18:21.781Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/37/b3/ca7d58ca25b1bb6df57e6cbd0ca8d6437a4b9ce1cd35adc8a6b2949c113b/s3fs-2025.9.0-py3-none-any.whl", hash = "sha256:c33c93d48f66ed440dbaf6600be149cdf8beae4b6f8f0201a209c5801aeb7e30", size = 30319, upload-time = "2025-09-02T19:18:20.563Z" },
+]
+
+[[package]]
+name = "s3transfer"
+version = "0.15.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "botocore" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ca/bb/940d6af975948c1cc18f44545ffb219d3c35d78ec972b42ae229e8e37e08/s3transfer-0.15.0.tar.gz", hash = "sha256:d36fac8d0e3603eff9b5bfa4282c7ce6feb0301a633566153cbd0b93d11d8379", size = 152185, upload-time = "2025-11-20T20:28:56.327Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5f/e1/5ef25f52973aa12a19cf4e1375d00932d7fb354ffd310487ba7d44225c1a/s3transfer-0.15.0-py3-none-any.whl", hash = "sha256:6f8bf5caa31a0865c4081186689db1b2534cef721d104eb26101de4b9d6a5852", size = 85984, upload-time = "2025-11-20T20:28:55.046Z" },
 ]
 
 [[package]]

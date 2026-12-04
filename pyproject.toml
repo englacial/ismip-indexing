@@ -41,7 +41,8 @@ dependencies = [
     "virtualizarr>=2.8",
     "xarray>=2026.2",
     "zarr>=3.4",
-    "lithops>=3.6.2",
+    "lithops[aws]>=3.6.2",
+    "boto3>=1.41",  # used directly by the build script and the integration tests
     "kerchunk>=0.2.9",
 ]
 
