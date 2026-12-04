@@ -453,13 +453,10 @@ CI never writes to source.coop.
 
 ### AWS access for CI
 
-The integration job gets AWS access in one of two ways:
-
-- **OIDC role (preferred).** If the repository variable `ISMIP6_TESTS_ROLE_ARN` is set,
-  the job assumes that role using GitHub's identity token. No keys are stored.
-- **Encrypted user keys (fallback).** Otherwise it decrypts
-  `.github/encrypted/aws-credentials.enc.env` with the `SOPS_AGE_KEY` secret. That
-  user needs the same permissions as the role.
+The integration job assumes an AWS role using GitHub's identity token (OIDC). The
+role's ARN is the repository variable `ISMIP6_TESTS_ROLE_ARN`; no AWS keys are stored in
+the repository or its secrets. If the variable is unset, the job fails at the "Assume
+the tests role" step.
 
 To set up the role (once, by an administrator of the AWS account):
 
