@@ -30,13 +30,11 @@ class TestInferCloudBackend:
         cfg = self._write_config(tmp_path, "aws_lambda")
         assert virt.infer_cloud_backend(cfg) == "aws"
 
-    def test_gcp_functions(self, tmp_path):
-        cfg = self._write_config(tmp_path, "gcp_functions")
-        assert virt.infer_cloud_backend(cfg) == "gcp"
-
-    def test_google_cloud_functions(self, tmp_path):
-        cfg = self._write_config(tmp_path, "google_cloud_functions")
-        assert virt.infer_cloud_backend(cfg)  == "gcp"
+    def test_google_cloud_is_not_supported(self, tmp_path):
+        for backend in ("gcp_functions", "google_cloud_functions"):
+            cfg = self._write_config(tmp_path, backend)
+            with pytest.raises(ValueError, match="Unsupported lithops backend"):
+                virt.infer_cloud_backend(cfg)
 
     def test_localhost(self, tmp_path):
         cfg = self._write_config(tmp_path, "localhost")
@@ -44,7 +42,7 @@ class TestInferCloudBackend:
 
     def test_unknown_raises(self, tmp_path):
         cfg = self._write_config(tmp_path, "azure_functions")
-        with pytest.raises(ValueError, match="Cannot infer cloud backend"):
+        with pytest.raises(ValueError, match="Unsupported lithops backend"):
             virt.infer_cloud_backend(cfg)
 
 
@@ -101,24 +99,20 @@ class TestGetRepoKwargs:
         )
         assert result['storage'] == mock_s3.return_value
 
-    @patch("icechunk.gcs_storage")
+    @patch("icechunk.s3_storage")
     @patch("icechunk.RepositoryConfig")
     @patch("icechunk.containers_credentials")
-    def test_gcp_backend(self, mock_creds, mock_config, mock_gcs):
+    def test_local_workers_still_write_to_s3(self, mock_creds, mock_config, mock_s3):
+        """Workers on this machine without --local-storage: the store is the S3 one."""
         mock_config.default.return_value = MagicMock()
         mock_creds.return_value = MagicMock()
-        mock_gcs.return_value = MagicMock()
+        mock_s3.return_value = MagicMock()
 
-        result = virt.get_repo_kwargs(local_storage=False, cloud_backend="gcp")
+        result = virt.get_repo_kwargs(local_storage=False, cloud_backend="local")
 
-        mock_gcs.assert_called_once_with(
-            bucket="ismip6-icechunk",
-            prefix="combined-variables-2025-12-19-v2",
-            from_env=True,
-        )
-        assert result['storage'] == mock_gcs.return_value
-        # GCP gets lower concurrency
-        assert mock_config.default.return_value.max_concurrent_requests == 3
+        assert mock_s3.call_args.kwargs["bucket"] == "us-west-2.opendata.source.coop"
+        assert result['storage'] == mock_s3.return_value
+        assert mock_config.default.return_value.max_concurrent_requests == 10
 
     @patch("icechunk.local_filesystem_storage")
     @patch("icechunk.RepositoryConfig")
@@ -163,10 +157,6 @@ class TestCLIParsing:
         assert args.test_experiment is None
         assert args.sequential_writes is False
         assert args.store_type == "all"
-
-    def test_gcp_config(self):
-        args = self._parse(["--config", "lithops_gcp.yaml"])
-        assert args.config == "lithops_gcp.yaml"
 
     def test_test_filters(self):
         args = self._parse(["--test-model", "fETISh_32km", "--test-experiment", "ctrl_proj_std"])

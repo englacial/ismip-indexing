@@ -426,7 +426,7 @@ def generate_model_pages(df: pd.DataFrame, output_dir: Path, all_experiments: li
     for model in sorted(df['model'].unique()):
         model_df = df[df['model'] == model]
 
-        # Create a lookup dict for URLs (convert gs:// to https://)
+        # Create a lookup dict for URLs (storage URL to https://)
         url_lookup = {}
         for _, row in model_df.iterrows():
             key = (row['experiment'], row['variable'])
@@ -536,7 +536,7 @@ def generate_experiment_pages(df: pd.DataFrame, output_dir: Path, all_models: li
     for exp in sorted(df['experiment'].unique()):
         exp_df = df[df['experiment'] == exp]
 
-        # Create a lookup dict for URLs (convert gs:// to https://)
+        # Create a lookup dict for URLs (storage URL to https://)
         url_lookup = {}
         for _, row in exp_df.iterrows():
             key = (row['model'], row['variable'])
@@ -643,7 +643,7 @@ def generate_variable_pages(df: pd.DataFrame, output_dir: Path, all_models: list
     for var in sorted(df['variable'].unique()):
         var_df = df[df['variable'] == var]
 
-        # Create a lookup dict for URLs (convert gs:// to https://)
+        # Create a lookup dict for URLs (storage URL to https://)
         url_lookup = {}
         for _, row in var_df.iterrows():
             key = (row['model'], row['experiment'])

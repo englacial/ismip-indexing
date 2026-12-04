@@ -13,7 +13,6 @@ build/
 
 # Generated files
 site/
-ismip6_file_sizes.png
 
 # IDE
 .vscode/
@@ -26,8 +25,6 @@ ismip6_file_sizes.png
 .DS_Store
 Thumbs.db
 
-# GCP
-gha-creds-*.json
 
 # local testing
 test-output/*

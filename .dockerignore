@@ -44,7 +44,6 @@ site/
 Thumbs.db
 
 # Development scripts
-plot_file_sizes.py
 generate_html_site.py
 serve_site.py
 
